@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حاسبة الزجاج</title>
+<meta name="theme-color" content="#0f5f58">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="حاسبة الزجاج">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="claude:search" content="حاسبة أسعار لمحل زجاج تحسب السعر بالمتر المربع من الطول والعرض بالسنتيمتر وعدد القطع. يختار البائع نوع الزجاج فيظهر سعر القطعة والمجموع، ويبدأ من قائمة الزبائن، ويفتح لكل زبون حسابًا فيه عدة طلبات بتواريخها، ويسجّل الدفعات ليعرف المدفوع والباقي وينسخه نصًا للزبون. تصميم بسيط بلون أخضر مائي مع رسم للقطعة بنسبها الحقيقية، ويمكن تعديل الأنواع والأسعار.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1716);--ink:light-dark(#0f2422,#e6f2f0);--mute:light-dark(#4d6663,#9db5b1);--main:light-dark(#0f5f58,#0f4a45);--glass:light-dark(#d5efeb,#173532);--edge:light-dark(#7cc4ba,#4fa79b);--acc:light-dark(#e2572b,#ff7a4f);--line:light-dark(#d6e4e2,#24403c);--card:light-dark(#f3f9f8,#122321)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Cairo,Tahoma,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+input,select{font-size:17px;min-height:48px;width:100%;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{min-height:44px;border:0;border-radius:10px;padding:8px 16px;cursor:pointer;font-weight:700}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--main);color:#fff}
+header{padding-top:env(safe-area-inset-top)}header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px}
+header h1{margin:0;font-size:clamp(26px,5vw,36px);line-height:1.05;font-weight:800}
+header p{margin:2px 0 0;opacity:.85;font-size:14px}
+#curPill{background:rgba(255,255,255,.15);color:#fff;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+<header><div class="wrap">
+  <div><h1>حاسبة الزجاج</h1><p>السعر بالمتر المربع · المقاسات بالسنتيمتر</p></div>
+  <button id="curPill" type="button" aria-label="الزبون الحالي"></button>
+</div></header>
+
+<style>
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;padding-block:24px}
+@media(max-width:760px){.calc{grid-template-columns:minmax(0,1fr)}}
+.fields{display:grid;gap:14px;align-content:start}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+label{display:grid;gap:4px;font-weight:600;font-size:15px}
+label small{color:var(--mute);font-weight:400}
+.count{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px}
+.count button{background:var(--card);border:2px solid var(--line);font-size:22px;padding:0}
+.count input{text-align:center}
+.view{background:var(--card);border-radius:16px;padding:16px;display:grid;gap:14px}
+#pane{width:100%;height:230px;display:block}
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.res div{background:var(--bg);border-radius:10px;padding:8px 12px}
+.res span{display:block;color:var(--mute);font-size:13px}
+.res b{font-size:20px}
+.total{background:var(--main);color:#fff;border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.total b{font-size:clamp(30px,7vw,42px);line-height:1.05}
+#add{background:var(--acc);color:#fff;width:100%;font-size:18px;min-height:52px}
+#warn{color:var(--acc);font-weight:600;margin:0;min-height:1.5em;font-size:14px}
+</style>
+<style>
+body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.pg[hidden]{display:none}
+.hint{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;background:var(--card);border-radius:12px;padding:8px 12px;font-size:15px}
+.hint button{background:none;color:var(--main);font-weight:700;padding:4px 8px;min-height:36px}
+.ptitle{font-size:26px;margin:20px 0 12px;line-height:1.1}
+#toast{position:fixed;inset-inline:16px;bottom:calc(84px + env(safe-area-inset-bottom));margin:0 auto;max-width:420px;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;font-weight:600;text-align:center;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none;z-index:9}
+#toast.on{opacity:1;transform:none}
+</style>
+<main class="wrap">
+<div class="pg" id="v-calc">
+<p class="hint"><span id="calcHint">تضيف إلى: <b id="calcTo"></b></span><button type="button" id="backOrd" data-go="order">→ رجوع للطلب</button></p>
+<section class="calc">
+  <div class="fields">
+    <label>نوع الزجاج
+      <select id="type"></select>
+    </label>
+    <div class="row2">
+      <label>العرض <small>(سم)</small><input id="w" type="number" inputmode="decimal" min="0" step="0.1" placeholder="مثلًا 50" value="50"></label>
+      <label>الطول <small>(سم)</small><input id="h" type="number" inputmode="decimal" min="0" step="0.1" placeholder="مثلًا 150" value="150"></label>
+    </div>
+    <label>عدد القطع
+      <div class="count"><button type="button" id="minus" aria-label="إنقاص">−</button><input id="n" type="number" inputmode="numeric" min="1" step="1" value="1"><button type="button" id="plus" aria-label="زيادة">+</button></div>
+    </label>
+    <p id="warn"></p>
+    <button id="add" type="button">أضف إلى الطلب · <span id="addSum">0</span> ₪</button>
+  </div>
+  <div class="view">
+    <svg id="pane" role="img" aria-label="رسم القطعة بنسبها"></svg>
+    <div class="res">
+      <div><span>مساحة القطعة</span><b id="a1">0</b> م²</div>
+      <div><span>المساحة الكلية</span><b id="aT">0</b> م²</div>
+      <div><span>سعر القطعة</span><b id="p1">0</b> ₪</div>
+      <div><span>سعر المتر</span><b id="pm">0</b> ₪</div>
+    </div>
+    <div class="total"><span>المجموع</span><b><span id="pT">0</span> ₪</b></div>
+  </div>
+</section>
+</div>
+
+<div class="pg" id="v-customer" hidden>
+<style>
+.acct{padding-block:8px 4px}
+.acct h2{font-size:24px;margin:0 0 10px}
+.sum3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sum3 div{background:var(--card);border-radius:12px;padding:10px 12px}
+.sum3 span{display:block;color:var(--mute);font-size:13px}
+.sum3 b{font-size:clamp(20px,5vw,28px)}
+.sum3 .due{background:var(--acc);color:#fff}.sum3 .due span{color:#fff;opacity:.9}
+.sum3 .due.zero{background:var(--main)}
+.back{background:none;color:var(--main);padding:4px 0;margin-top:12px;font-size:15px}
+.big{width:100%;min-height:52px;font-size:18px;background:var(--acc);color:#fff;margin-bottom:12px}
+.olist{display:grid;gap:8px;padding-block:14px}
+.olist h3{margin:4px 0 0;font-size:20px}
+.olist button{display:grid;width:100%;text-align:start;gap:0;background:var(--card);border:2px solid var(--line);padding:6px 12px;font-weight:600;line-height:1.35}
+.olist button[aria-pressed=true]{border-color:var(--main);box-shadow:inset 0 0 0 1px var(--main)}
+.olist small{font-weight:400;color:var(--mute)}
+.olist #newOrd{background:var(--acc);color:#fff;border-color:var(--acc);justify-items:center;font-size:18px;min-height:52px}
+.tag{display:inline-block;border-radius:99px;padding:0 10px;font-size:13px;font-weight:700;color:#fff;background:var(--acc)}
+.tag.ok{background:#1f8a4c}.tag.part{background:#c88a12}
+.order{padding-block:8px 32px}
+.order h2{font-size:22px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.order h2 div{display:flex;gap:8px}.order h2 button{font-size:15px}#grand{white-space:nowrap}
+#copy{background:var(--main);color:#fff;flex:1}#clear{flex:1}#clear{background:var(--card);border:2px solid var(--line);color:var(--acc)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:start}
+th{color:var(--mute);font-weight:600;font-size:14px}
+td button{background:none;color:var(--acc);padding:4px 8px;min-height:36px}
+tfoot td{font-weight:800;font-size:20px;border:0}
+#empty{color:var(--mute)}
+.ostat{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 12px;background:var(--card);border-radius:12px;padding:10px 12px}.ostat b{font-size:18px}.pay .note{margin:0;color:var(--mute);font-size:13px}
+.pay{margin:12px 0 0;background:var(--card);border-radius:14px;padding:14px;display:grid;gap:10px}
+.pay .line{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.pay .line b{font-size:18px}
+.pay .ctl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+@media(max-width:520px){.pay .ctl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pay .ctl input{grid-column:1/-1}}
+#payBtn{background:var(--main);color:#fff}#payAll{background:#1f8a4c;color:#fff}
+#pays{margin:0;padding:0;list-style:none;color:var(--mute);font-size:14px;display:grid;gap:2px}
+#pays button{background:none;color:var(--acc);min-height:32px;padding:0 8px;font-size:14px}
+</style>
+<section class="acct">
+  <button class="back" type="button" data-go="customers">→ كل الزبائن</button>
+  <h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>حساب <span id="custTitle"></span></span><button id="delCust" type="button" style="background:none;color:var(--acc);font-size:15px">حذف الزبون</button></h2>
+  <p id="custInfo" style="margin:-6px 0 10px;color:var(--mute);font-size:14px"></p>
+  <div class="sum3">
+    <div><span>مجموع كل الطلبات</span><b id="sT">0</b> ₪</div>
+    <div><span>المدفوع</span><b id="sP">0</b> ₪</div>
+    <div class="due" id="sDbox"><span>الباقي عليه</span><b id="sD">0</b> ₪</div>
+  </div>
+  <div class="pay">
+    <div class="ctl">
+      <input id="payAmt" type="number" inputmode="decimal" min="0" step="0.5" placeholder="مبلغ الدفعة بالشيكل" aria-label="مبلغ الدفعة">
+      <button id="payBtn" type="button">تسجيل دفعة</button>
+      <button id="payAll" type="button">دفع كل الباقي</button>
+    </div>
+    <p class="note">الدفعة تُسدَّد تلقائيًا من أقدم طلب أولًا، والزائد ينزل على الطلب الذي بعده.</p>
+    <ul id="pays"></ul>
+  </div>
+  <div class="olist" id="olist"></div>
+</section>
+
+</div>
+<div class="pg" id="v-order" hidden>
+<section class="order">
+  <button class="back" type="button" data-go="customer">→ حساب <span id="backCust"></span></button>
+  <h2><span id="ordTitle"></span></h2>
+  <p class="ostat"><span id="oTag" class="tag"></span><span>المدفوع من هذا الطلب: <b id="oPaid">0</b> ₪</span><span>الباقي منه: <b id="oDue">0</b> ₪</span></p>
+  <button id="addPiece" class="big" type="button" data-go="calc">+ أضف قطعة</button>
+  <p id="empty">لم تُضف أي قطعة لهذا الطلب بعد. احسب المقاس ثم اضغط «أضف إلى الطلب».</p>
+  <table class="stack" id="tbl" hidden>
+    <thead><tr><th>النوع</th><th>المقاس (سم)</th><th>العدد</th><th>المساحة م²</th><th>السعر ₪</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+    <tfoot><tr><td colspan="4">مجموع الطلب</td><td id="grand">0</td><td></td></tr></tfoot>
+  </table>
+  <div class="btns" style="margin-top:14px"><button id="copy" type="button">نسخ للزبون</button><button id="clear" type="button">حذف الطلب</button></div>
+</section>
+</div>
+
+<style>
+.ctools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#newCust{background:var(--main);color:#fff}
+.chips{display:flex;gap:8px;margin:10px 0}
+.chips button{background:var(--card);border:2px solid var(--line);min-height:40px;padding:4px 14px;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--main);border-color:var(--main);color:#fff}
+#clist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#clist button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:start;background:var(--card);border:2px solid var(--line);padding:10px 14px;font-weight:700}
+#clist button[aria-current=true]{border-color:var(--main)}
+#clist small{grid-column:1;color:var(--mute);font-weight:400}
+#clist .d{grid-row:1/3;grid-column:2;align-self:center;color:var(--acc);font-size:18px}
+#clist .d.z{color:#1f8a4c;font-size:15px}
+#cEmpty{color:var(--mute)}
+</style>
+<div class="pg" id="v-customers" hidden>
+  <h2 class="ptitle">الزبائن</h2>
+  <div class="ctools"><input id="q" type="search" placeholder="ابحث بالاسم أو الجوال" aria-label="بحث"><button id="newCust" type="button">+ زبون جديد</button></div>
+  <div class="chips"><button type="button" id="fAll" aria-pressed="true">الكل</button><button type="button" id="fDebt" aria-pressed="false">عليهم دين</button></div>
+  <ul id="clist"></ul>
+  <p id="cEmpty" hidden>لا يوجد زبائن بهذا البحث.</p>
+</div>
+
+<div class="pg" id="v-prices" hidden>
+  <style>
+  .bk{margin:20px 0 8px;background:var(--card);border-radius:14px;padding:14px;display:grid;gap:10px}
+  .bk h2{margin:0;font-size:22px}.bk p{margin:0;color:var(--mute);font-size:14px}
+  #bkLast{color:var(--ink);font-weight:600}
+  #bkMake{background:var(--main);color:#fff;min-height:52px;font-size:17px}
+  #bkOut,#bkIn{width:100%;min-height:110px;font:14px/1.4 Cairo,sans-serif;padding:8px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
+  #bkLoad{background:var(--bg);border:2px solid var(--line);color:var(--acc)}
+  </style>
+  <section class="bk">
+    <h2>نسخة احتياطية</h2>
+    <p>تنسخ كل الزبائن والطلبات والدفعات والأسعار كنص. الصقه في واتساب وأرسله لنفسك، فإذا ضاع الجوال أو انمسحت البيانات ترجعها من هنا.</p>
+    <p id="bkLast"></p>
+    <button id="bkMake" type="button">نسخ نسخة احتياطية</button>
+    <textarea id="bkOut" dir="auto" readonly hidden aria-label="نص النسخة الاحتياطية"></textarea>
+    <h2 style="font-size:18px;margin-top:8px">استرجاع نسخة</h2>
+    <p>الصق هنا نص النسخة من واتساب، ثم اضغط استرجاع. سيحل محل البيانات الموجودة الآن.</p>
+    <textarea id="bkIn" dir="auto" placeholder="الصق النص هنا" aria-label="نص النسخة للاسترجاع"></textarea>
+    <button id="bkLoad" type="button">استرجاع النسخة</button>
+  </section>
+  <form class="dlg" id="setForm" style="padding:0">
+    <h2 class="ptitle" style="margin:20px 0 0">الأنواع والأسعار</h2>
+    <p>اكتب اسم النوع وسعر المتر المربع بالشيكل. تُحفظ على هذا الجهاز.</p>
+    <div id="tlist" style="display:grid;gap:8px"></div>
+    <div class="btns"><button type="button" id="addType">+ نوع جديد</button><button type="submit" id="saveSet">حفظ</button></div>
+  </form>
+
+</div>
+</main>
+
+<style>
+.tabs{position:fixed;inset-inline:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+.tabs button{background:none;display:grid;justify-items:center;gap:0;padding:6px 2px;font-size:13px;font-weight:600;color:var(--mute);position:relative}
+.tabs svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-current=page]{color:var(--main)}
+.tabs button[aria-current=page]::before{content:"";position:absolute;top:-5px;inset-inline:30%;height:3px;border-radius:3px;background:var(--main)}
+.tabs .badge{position:absolute;top:2px;inset-inline-start:calc(50% + 6px);background:var(--acc);color:#fff;border-radius:99px;font-size:11px;min-width:18px;padding:0 5px;line-height:18px}
+.tabs .badge:empty{display:none}
+</style>
+<nav class="tabs" aria-label="الأقسام">
+  <button type="button" data-go="customers" data-tab="customers"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg>الزبائن</button>
+  <button type="button" data-go="quick" data-tab="quick"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>حاسبة سريعة</button>
+  <button type="button" data-go="prices" data-tab="prices"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>الإعدادات</button>
+</nav>
+<div id="toast" role="status"></div>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:18px;display:grid;gap:12px}
+.dlg h2{margin:0;font-size:22px}
+.dlg p{margin:0;color:var(--mute);font-size:14px}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) 96px 44px;gap:8px;align-items:center}
+.trow button{background:none;color:var(--acc);font-size:22px;padding:0}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+#addType{background:var(--card);border:2px solid var(--line)}#saveSet{background:var(--main);color:#fff}
+</style>
+<dialog id="nc"><form class="dlg" method="dialog" id="ncForm">
+  <h2>زبون جديد</h2>
+  <label>الاسم<input id="cn" placeholder="مثلًا أبو محمد" autocomplete="off"></label>
+  <label>رقم الجوال <small>(اختياري)</small><input id="cp" type="tel" inputmode="tel" autocomplete="off"></label>
+  <div class="btns"><button type="submit" id="ncOk" style="background:var(--main);color:#fff">إنشاء</button><button type="button" id="ncCancel" style="background:var(--card);border:2px solid var(--line)">إلغاء</button></div>
+</form></dialog>
+
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const DEF=[{n: "سادة 2 ملم", p: 35}, {n: "سادة 4 ملم", p: 40}, {n: "سادة 6 ملم", p: 55}, {n: "سادة 8 ملم", p: 100}, {n: "سادة أفور 4 ملم", p: 50}, {n: "سادة أفور 6 ملم", p: 75}, {n: "سادة بني 4 ملم", p: 60}, {n: "سادة بني 6 ملم", p: 75}, {n: "عاكس أفور 4 ملم", p: 65}, {n: "عاكس أزرق 4 ملم", p: 65}, {n: "عاكس بني 4 ملم", p: 65}, {n: "عاكس أفور 6 ملم", p: 85}, {n: "عاكس أزرق 6 ملم", p: 75}, {n: "عاكس بني 6 ملم", p: 85}, {n: "أموكر أبيض 4 ملم", p: 45}, {n: "أموكر أفور 4 ملم", p: 55}, {n: "أموكر بني 4 ملم", p: 50}, {n: "أموكر أبيض 6 ملم", p: 75}, {n: "إسلامي أبيض 4 ملم", p: 45}, {n: "إسلامي أفور 4 ملم", p: 50}, {n: "إسلامي بني 4 ملم", p: 50}, {n: "أسد مط 4 ملم", p: 60}, {n: "أسد مط 6 ملم", p: 75}, {n: "مراية تركي 4 ملم", p: 75}, {n: "مراية تركي 6 ملم", p: 110}, {n: "تربلكس شفاف 3 بتلات", p: 65}, {n: "تربلكس أفور 3 بتلات", p: 70}, {n: "تربلكس حلبي 3 بتلات", p: 70}, {n: "تربلكس شفاف 4×4", p: 35}, {n: "كورنيش أبيض 4 ملم", p: 100}];
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let types=load("glass-types",DEF);
+if(load("glass-types-v",0)<2){types=DEF.slice();save("glass-types",types);save("glass-types-v",2)}
+const today=()=>{const d=new Date();return d.getDate()+"/"+(d.getMonth()+1)+"/"+d.getFullYear()};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const mkO=()=>({id:uid(),date:today(),items:[]});
+const mk=(name,phone="")=>{const o=mkO();return{id:uid(),name,phone,date:today(),orders:[o],cur:o.id,pays:[]}};
+let customers=load("glass-customers",null);
+if(!Array.isArray(customers)||!customers.length){const old=load("glass-order",[]);const c=mk("زبون 1");if(Array.isArray(old))c.orders[0].items=old;customers=[c]}
+customers.forEach(c=>{if(!Array.isArray(c.orders)){const o=mkO();o.date=c.date||o.date;o.items=Array.isArray(c.items)?c.items:[];c.orders=[o];c.cur=o.id;delete c.items}c.pays=Array.isArray(c.pays)?c.pays:[];c.orders.forEach(o=>{o.items=o.items||[];if(Array.isArray(o.pays)){c.pays.push(...o.pays);delete o.pays}});if(!c.orders.length){const o=mkO();c.orders=[o];c.cur=o.id}});
+let curId=load("glass-cur",customers[0].id);
+if(!customers.some(c=>c.id===curId))curId=customers[0].id;
+const cust=()=>customers.find(c=>c.id===curId)||customers[0];
+const ord=()=>{const c=cust();return c.orders.find(o=>o.id===c.cur)||c.orders[0]};
+let order=ord().items;
+const tot=o=>o.items.reduce((s,x)=>s+x.pT,0);
+const cPays=c=>c.pays.reduce((s,p)=>s+p.a,0);
+function alloc(c){let left=cPays(c);const m={};[...c.orders].reverse().forEach(o=>{const x=Math.min(tot(o),Math.max(0,left));m[o.id]=x;left-=x});return m}
+const paid=o=>alloc(cust())[o.id]||0;
+const r2=x=>Math.round(x*100)/100;
+const cT=c=>c.orders.reduce((s,o)=>s+tot(o),0), cP=c=>cPays(c);
+const state=o=>{const t=r2(tot(o)),p=r2(paid(o));return !t?["فارغ","part"]:p>=t?["مدفوع","ok"]:p>0?["مدفوع جزئيًا","part"]:["غير مدفوع",""]};
+function saveCust(){save("glass-customers",customers);save("glass-cur",curId)}
+function fillCust(){
+  const c=cust();$("custTitle").textContent=c.name;
+  $("custInfo").textContent=[c.phone&&("جوال: "+c.phone),"زبون منذ "+c.date,c.orders.length+" طلب"].filter(Boolean).join(" · ");
+  const T=cT(c),P=cP(c),D=r2(T-P);
+  $("sT").textContent=f(T);$("sP").textContent=f(P);$("sD").textContent=f(Math.abs(D));$("sDbox").classList.toggle("zero",D<=0);$("sDbox").querySelector("span").textContent=D<0?"رصيد له":"الباقي عليه";
+  $("olist").innerHTML=`<button type="button" id="newOrd">+ طلب جديد</button><h3>الطلبات</h3>`+c.orders.map((o,i)=>{const [st]=state(o);return `<button type="button" data-ord="${esc(o.id)}" aria-pressed="${o.id===c.cur}">طلب ${c.orders.length-i} · ${esc(o.date)}<small>${o.items.length} قطعة · ${f(tot(o))} ₪ · ${st}</small></button>`}).join("");
+  $("backCust").textContent=c.name;
+  const o=ord(),[st,cl]=state(o),od=r2(tot(o)-paid(o));
+  $("ordTitle").textContent="طلب "+(c.orders.length-c.orders.indexOf(o))+" — "+o.date;
+  $("oTag").textContent=st;$("oTag").className="tag "+cl;$("oPaid").textContent=f(paid(o));$("oDue").textContent=f(Math.max(0,od));
+  $("curPill").textContent=c.name;
+  $("calcTo")&&($("calcTo").textContent=c.name+" · طلب "+(c.orders.length-c.orders.indexOf(o))+" ("+o.date+")");
+  $("backOrd").textContent="→ رجوع للطلب ("+o.items.length+" قطعة)";
+  renderCList();
+  $("pays").innerHTML=c.pays.map((p,i)=>`<li>دفعة ${f(p.a)} ₪ بتاريخ ${esc(p.d)} <button type="button" data-pay="${i}">إلغاء</button></li>`).reverse().join("");
+}
+let fDebt=false;
+function renderCList(){
+  const q=$("q").value.trim().toLowerCase();
+  const L=customers.filter(c=>(!q||(c.name+" "+(c.phone||"")).toLowerCase().includes(q))&&(!fDebt||r2(cT(c)-cP(c))>0));
+  $("clist").innerHTML=L.map(c=>{const d=r2(cT(c)-cP(c));return `<li><button type="button" data-c="${esc(c.id)}" aria-current="${c.id===curId}">${esc(c.name)}<span class="d${d>0?"":" z"}">${d>0?"عليه "+f(d)+" ₪":d<0?"رصيد "+f(-d)+" ₪":"خالص"}</span><small>${c.phone?esc(c.phone)+" · ":""}${c.orders.length} طلب · آخر طلب ${esc(c.orders[0].date)}</small></button></li>`}).join("");
+  $("cEmpty").hidden=L.length>0;
+}
+const VIEWS=["customers","customer","order","calc","quick","prices"];
+let quick=false;
+function go(v){if(!VIEWS.includes(v))v="customers";const page=v==="quick"?"calc":v;["customers","customer","order","calc","prices"].forEach(x=>{$("v-"+x).hidden=x!==page});
+  quick=v==="quick";$("add").hidden=quick;$("backOrd").hidden=quick;$("calcHint").innerHTML=quick?"<b>حاسبة سريعة</b> — لمعرفة السعر فقط، بدون زبون":'تضيف إلى: <b id="calcTo"></b>';if(!quick)fillCust();
+  const tab=v==="quick"?"quick":v==="prices"?"prices":"customers";document.querySelectorAll(".tabs button").forEach(b=>b.dataset.tab===tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));if(v==="prices"){renderSet();bkInfo()}if(location.hash.slice(1)!==v)history.replaceState(null,"","#"+v);scrollTo(0,0)}
+let tt;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2200)}
+function pick(id){curId=id;order=ord().items;saveCust();renderOrder()}
+function pickOrd(id){cust().cur=id;order=ord().items;saveCust();renderOrder()}
+const f=x=>(Math.round(x*100)/100).toLocaleString("en-US",{maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function fillTypes(){const s=$("type"),cur=s.value;const g={};types.forEach((t,i)=>{const k=t.n.split(" ")[0]||"أخرى";(g[k]=g[k]||[]).push(`<option value="${i}">${esc(t.n)} — ${f(t.p)} ₪/م²</option>`)});s.innerHTML=Object.entries(g).map(([k,o])=>`<optgroup label="${esc(k)}">${o.join("")}</optgroup>`).join("");if(cur&&types[cur])s.value=cur}
+function cur(){const w=+$("w").value||0,h=+$("h").value||0,n=Math.max(1,Math.round(+$("n").value||1)),t=types[$("type").value]||types[0]||{n:"",p:0};const a=w*h/10000;return{w,h,n,t,a,p1:a*t.p,pT:a*t.p*n}}
+function draw(){
+  const c=cur(),svg=$("pane"),W=svg.clientWidth||300,H=230,m=34;
+  const s=c.w&&c.h?Math.min((W-2*m)/c.w,(H-2*m)/c.h):0,rw=c.w*s,rh=c.h*s,x=(W-rw)/2,y=(H-rh)/2;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  svg.innerHTML=s?`<rect x="${x}" y="${y}" width="${rw}" height="${rh}" rx="3" fill="var(--glass)" stroke="var(--edge)" stroke-width="3"/>
+  <line x1="${x+rw*.18}" y1="${y+rh*.82}" x2="${x+rw*.5}" y2="${y+rh*.2}" stroke="#fff" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/>
+  <line x1="${x+rw*.34}" y1="${y+rh*.86}" x2="${x+rw*.6}" y2="${y+rh*.38}" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>
+  <text x="${W/2}" y="${y-10}" text-anchor="middle" fill="var(--ink)" font-weight="700" font-size="15">${f(c.w)} سم</text>
+  <text x="${x+rw+10}" y="${H/2}" text-anchor="middle" fill="var(--ink)" font-weight="700" font-size="15" transform="rotate(-90 ${x+rw+10} ${H/2})" dy="5">${f(c.h)} سم</text>`
+  :`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="16">اكتب العرض والطول</text>`;
+}
+function calc(){
+  const c=cur();
+  $("a1").textContent=f(c.a);$("aT").textContent=f(c.a*c.n);$("p1").textContent=f(c.p1);$("pm").textContent=f(c.t.p);$("pT").textContent=f(c.pT);$("addSum").textContent=f(c.pT);
+  $("warn").textContent=(c.w>400||c.h>400)?"تنبيه: مقاس أكبر من 4 أمتار، تأكد أنك كتبت بالسنتيمتر.":"";
+  draw();
+}
+function renderOrder(){
+  $("empty").hidden=order.length>0;$("tbl").hidden=!order.length;
+  $("rows").innerHTML=order.map((o,i)=>`<tr><td>${esc(o.t)}</td><td>${f(o.w)} × ${f(o.h)}</td><td>${o.n}</td><td>${f(o.a*o.n)}</td><td><b>${f(o.pT)}</b></td><td><button type="button" data-del="${i}" aria-label="حذف">حذف</button></td></tr>`).join("");
+  $("grand").textContent=f(order.reduce((s,o)=>s+o.pT,0))+" ₪";
+  ord().items=order;saveCust();fillCust();
+}
+function renderSet(){$("tlist").innerHTML=types.map((t,i)=>`<div class="trow"><input id="tn${i}" value="${esc(t.n)}" aria-label="اسم النوع"><input id="tp${i}" type="number" inputmode="decimal" min="0" step="0.5" value="${t.p}" aria-label="السعر"><button type="button" data-rm="${i}" aria-label="حذف">×</button></div>`).join("")}
+function readSet(){types=types.map((t,i)=>({n:($("tn"+i)?.value||"").trim(),p:+($("tp"+i)?.value)||0}))}
+
+["w","h","n","type"].forEach(i=>$(i).addEventListener("input",calc));
+$("plus").onclick=()=>{$("n").value=(+$("n").value||0)+1;calc()};
+$("minus").onclick=()=>{$("n").value=Math.max(1,(+$("n").value||1)-1);calc()};
+$("add").onclick=()=>{if(quick)return;const c=cur();if(!c.a){$("warn").textContent="اكتب العرض والطول أولًا.";return}order.push({t:c.t.n,w:c.w,h:c.h,n:c.n,a:c.a,pT:c.pT});renderOrder();$("n").value=1;calc();toast("أُضيفت إلى طلب "+cust().name+" ✓")};
+$("rows").onclick=e=>{const i=e.target.dataset.del;if(i!=null){order.splice(+i,1);renderOrder()}};
+$("clear").onclick=()=>{const b=$("clear");if(b.dataset.sure){const c=cust();c.orders=c.orders.filter(o=>o.id!==c.cur);if(!c.orders.length)c.orders=[mkO()];b.textContent="حذف الطلب";delete b.dataset.sure;pickOrd(c.orders[0].id);go("customer");toast("تم حذف الطلب")}else{b.dataset.sure=1;b.textContent="متأكد؟ اضغط مرة أخرى";setTimeout(()=>{b.textContent="حذف الطلب";delete b.dataset.sure},3000)}};
+$("olist").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="newOrd"){const c=cust();let o=c.orders[0];if(!o||o.items.length){o=mkO();c.orders.unshift(o)}else o.date=today();pickOrd(o.id);go("calc");toast("طلب جديد لـ "+c.name+" — أضف القطع")}else if(b.dataset.ord){pickOrd(b.dataset.ord);go("order")}};
+$("payBtn").onclick=()=>{const a=r2(+$("payAmt").value||0);if(a<=0){$("payAmt").focus();return}cust().pays.push({a,d:today()});$("payAmt").value="";saveCust();fillCust();toast("سُجّلت دفعة "+f(a)+" ₪ ✓")};
+$("payAll").onclick=()=>{const c=cust(),d=r2(cT(c)-cP(c));if(d<=0)return;c.pays.push({a:d,d:today()});saveCust();fillCust();toast("سُدّد الحساب كاملًا ✓")};
+$("pays").onclick=e=>{const i=e.target.dataset.pay;if(i==null)return;const b=e.target;if(b.dataset.sure){cust().pays.splice(+i,1);saveCust();fillCust()}else{b.dataset.sure=1;b.textContent="متأكد؟";setTimeout(()=>{if(b.isConnected){b.textContent="إلغاء";delete b.dataset.sure}},3000)}};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)go(b.dataset.go)});
+addEventListener("hashchange",()=>go(location.hash.slice(1)));
+$("curPill").onclick=()=>go("customer");
+$("q").addEventListener("input",renderCList);
+$("fAll").onclick=()=>{fDebt=false;$("fAll").setAttribute("aria-pressed","true");$("fDebt").setAttribute("aria-pressed","false");renderCList()};
+$("fDebt").onclick=()=>{fDebt=true;$("fDebt").setAttribute("aria-pressed","true");$("fAll").setAttribute("aria-pressed","false");renderCList()};
+$("clist").onclick=e=>{const b=e.target.closest("[data-c]");if(b){pick(b.dataset.c);go("customer")}};
+$("newCust").onclick=()=>{$("cn").value="";$("cp").value="";$("nc").showModal();$("cn").focus()};
+$("ncCancel").onclick=()=>$("nc").close();
+$("ncForm").addEventListener("submit",e=>{const n=$("cn").value.trim()||("زبون "+(customers.length+1));const c=mk(n,$("cp").value.trim());customers.unshift(c);pick(c.id);go("calc");toast("زبون جديد: "+c.name+" — أضف القطع")});
+$("delCust").onclick=()=>{const b=$("delCust");if(b.dataset.sure){customers=customers.filter(c=>c.id!==curId);if(!customers.length)customers=[mk("زبون 1")];b.textContent="حذف الزبون";delete b.dataset.sure;pick(customers[0].id);go("customers");toast("تم حذف الزبون")}else{b.dataset.sure=1;b.textContent="متأكد؟ اضغط مرة أخرى";setTimeout(()=>{b.textContent="حذف الزبون";delete b.dataset.sure},3000)}};
+$("copy").onclick=async()=>{const o=ord(),c=cust();if(!o.items.length)return;const D=r2(cT(c)-cP(c));const txt="طلب زجاج — "+c.name+" — "+o.date+":\n"+o.items.map(x=>`- ${x.t}: ${f(x.w)}×${f(x.h)} سم × ${x.n} = ${f(x.pT)} ₪`).join("\n")+`\nمجموع الطلب: ${f(tot(o))} ₪\nالمدفوع: ${f(paid(o))} ₪\nالباقي من هذا الطلب: ${f(Math.max(0,r2(tot(o)-paid(o))))} ₪`+(D>r2(tot(o)-paid(o))?`\nمجموع الباقي عليك من كل الطلبات: ${f(D)} ₪`:"");try{await navigator.clipboard.writeText(txt);$("copy").textContent="تم النسخ ✓"}catch(e){$("copy").textContent="تعذّر النسخ"}setTimeout(()=>$("copy").textContent="نسخ للزبون",2000)};
+$("addType").onclick=()=>{readSet();types.push({n:"",p:0});renderSet();$("tn"+(types.length-1)).focus()};
+$("tlist").onclick=e=>{const i=e.target.dataset.rm;if(i!=null){readSet();types.splice(+i,1);renderSet()}};
+$("setForm").addEventListener("submit",e=>{e.preventDefault();readSet();types=types.filter(t=>t.n);if(!types.length)types=DEF.slice();save("glass-types",types);fillTypes();calc();renderSet();toast("تم حفظ الأسعار ✓")});
+function bkInfo(){const d=load("glass-backup-date","");$("bkLast").textContent=d?"آخر نسخة احتياطية: "+d:"لم تُعمل أي نسخة احتياطية بعد."}
+$("bkMake").onclick=async()=>{
+  const data={app:"glass",v:1,date:today(),types,customers};
+  const txt="نسخة احتياطية — حاسبة الزجاج — "+today()+" — "+customers.length+" زبون\n"+JSON.stringify(data);
+  const o=$("bkOut");o.value=txt;o.hidden=false;
+  try{await navigator.clipboard.writeText(txt);$("bkMake").textContent="تم النسخ ✓ الصقه في واتساب"}catch(e){o.focus();o.select();$("bkMake").textContent="انسخ النص الظاهر يدويًا"}
+  save("glass-backup-date",today());bkInfo();
+  setTimeout(()=>$("bkMake").textContent="نسخ نسخة احتياطية",4000)};
+$("bkLoad").onclick=()=>{
+  const b=$("bkLoad"),t=$("bkIn").value,i=t.indexOf("{");let d;
+  try{d=JSON.parse(t.slice(i))}catch(e){toast("النص غير صحيح، تأكد أنك لصقت النسخة كاملة");return}
+  if(!d||d.app!=="glass"||!Array.isArray(d.customers)||!Array.isArray(d.types)){toast("هذا النص ليس نسخة من حاسبة الزجاج");return}
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent="ستُستبدل البيانات الحالية بـ "+d.customers.length+" زبون. اضغط مرة أخرى للتأكيد";setTimeout(()=>{b.textContent="استرجاع النسخة";delete b.dataset.sure},5000);return}
+  delete b.dataset.sure;b.textContent="استرجاع النسخة";
+  save("glass-types",d.types);save("glass-types-v",2);save("glass-customers",d.customers);save("glass-cur",d.customers[0]?.id||"");
+  toast("تم الاسترجاع ✓");setTimeout(()=>{location.hash="customers";location.reload()},800)};
+new ResizeObserver(draw).observe($("pane"));
+fillTypes();calc();renderOrder();go(location.hash.slice(1));
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
