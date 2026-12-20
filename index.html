@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="claude:search" content="حاسبة أسعار لمحل زجاج تحسب السعر بالمتر المربع من الطول والعرض بالسنتيمتر وعدد القطع. يختار البائع نوع الزجاج فيظهر سعر القطعة والمجموع، ويبدأ من قائمة الزبائن، ويفتح لكل زبون حسابًا فيه عدة طلبات بتواريخها، ويسجّل الدفعات ليعرف المدفوع والباقي وينسخه نصًا للزبون. تصميم بسيط بلون أخضر مائي مع رسم للقطعة بنسبها الحقيقية، ويمكن تعديل الأنواع والأسعار.">
+<meta name="claude:search" content="حاسبة أسعار لمحل زجاج تحسب السعر بالمتر المربع من الطول والعرض بالسنتيمتر وعدد القطع. يختار البائع نوع الزجاج فيظهر سعر القطعة والمجموع، ويبدأ من قائمة الزبائن، ويفتح لكل زبون حسابًا فيه عدة طلبات بتواريخها، ويسجّل الديون القديمة والدفعات ليعرف المدفوع والباقي وينسخه نصًا للزبون. تصميم بسيط بلون أخضر مائي مع رسم للقطعة بنسبها الحقيقية، ويمكن تعديل الأنواع والأسعار.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style>
@@ -120,6 +120,8 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .olist button{display:grid;width:100%;text-align:start;gap:0;background:var(--card);border:2px solid var(--line);padding:6px 12px;font-weight:600;line-height:1.35}
 .olist button[aria-pressed=true]{border-color:var(--main);box-shadow:inset 0 0 0 1px var(--main)}
 .olist small{font-weight:400;color:var(--mute)}
+.olist #newDebt{background:var(--bg);border-color:var(--acc);color:var(--acc);justify-items:center;min-height:48px}
+.olist .debt{border-style:dashed}
 .olist #newOrd{background:var(--acc);color:#fff;border-color:var(--acc);justify-items:center;font-size:18px;min-height:52px}
 .tag{display:inline-block;border-radius:99px;padding:0 10px;font-size:13px;font-weight:700;color:#fff;background:var(--acc)}
 .tag.ok{background:#1f8a4c}.tag.part{background:#c88a12}
@@ -170,6 +172,7 @@ tfoot td{font-weight:800;font-size:20px;border:0}
   <button class="back" type="button" data-go="customer">→ حساب <span id="backCust"></span></button>
   <h2><span id="ordTitle"></span></h2>
   <p class="ostat"><span id="oTag" class="tag"></span><span>المدفوع من هذا الطلب: <b id="oPaid">0</b> ₪</span><span>الباقي منه: <b id="oDue">0</b> ₪</span></p>
+  <p id="debtInfo" class="ostat" hidden></p>
   <button id="addPiece" class="big" type="button" data-go="calc">+ أضف قطعة</button>
   <p id="empty">لم تُضف أي قطعة لهذا الطلب بعد. احسب المقاس ثم اضغط «أضف إلى الطلب».</p>
   <table class="stack" id="tbl" hidden>
@@ -260,10 +263,21 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 #addType{background:var(--card);border:2px solid var(--line)}#saveSet{background:var(--main);color:#fff}
 </style>
+<dialog id="dd"><form class="dlg" method="dialog" id="ddForm">
+  <h2>تسجيل دين قديم</h2>
+  <p>لمبلغ على الزبون من قبل التطبيق، أو أي دين بدون قطع.</p>
+  <label>المبلغ <small>(شيكل)</small><input id="da" type="number" inputmode="decimal" min="0" step="0.5" autocomplete="off"></label>
+  <label>ملاحظة <small>(اختياري)</small><input id="dn" placeholder="مثلًا: شبابيك البيت 2025" autocomplete="off"></label>
+  <label>التاريخ<input id="dt" autocomplete="off"></label>
+  <p id="dErr" style="color:var(--acc)"></p>
+  <div class="btns"><button type="submit" style="background:var(--acc);color:#fff">تسجيل الدين</button><button type="button" id="ddCancel" style="background:var(--card);border:2px solid var(--line)">إلغاء</button></div>
+</form></dialog>
+
 <dialog id="nc"><form class="dlg" method="dialog" id="ncForm">
   <h2>زبون جديد</h2>
   <label>الاسم<input id="cn" placeholder="مثلًا أبو محمد" autocomplete="off"></label>
   <label>رقم الجوال <small>(اختياري)</small><input id="cp" type="tel" inputmode="tel" autocomplete="off"></label>
+  <label>دين سابق عليه <small>(اختياري، بالشيكل)</small><input id="cd" type="number" inputmode="decimal" min="0" step="0.5" autocomplete="off"></label>
   <div class="btns"><button type="submit" id="ncOk" style="background:var(--main);color:#fff">إنشاء</button><button type="button" id="ncCancel" style="background:var(--card);border:2px solid var(--line)">إلغاء</button></div>
 </form></dialog>
 
@@ -288,7 +302,10 @@ if(!customers.some(c=>c.id===curId))curId=customers[0].id;
 const cust=()=>customers.find(c=>c.id===curId)||customers[0];
 const ord=()=>{const c=cust();return c.orders.find(o=>o.id===c.cur)||c.orders[0]};
 let order=ord().items;
-const tot=o=>o.items.reduce((s,x)=>s+x.pT,0);
+const tot=o=>o.kind==="debt"?(+o.amt||0):o.items.reduce((s,x)=>s+x.pT,0);
+const mkDebt=(amt,note,date)=>({id:uid(),date:date||today(),items:[],kind:"debt",amt,note:note||""});
+const num=(c,o)=>{const L=c.orders.filter(x=>x.kind!=="debt");return L.length-L.indexOf(o)};
+const oName=(c,o)=>o.kind==="debt"?"دين قديم":"طلب "+num(c,o);
 const cPays=c=>c.pays.reduce((s,p)=>s+p.a,0);
 function alloc(c){let left=cPays(c);const m={};[...c.orders].reverse().forEach(o=>{const x=Math.min(tot(o),Math.max(0,left));m[o.id]=x;left-=x});return m}
 const paid=o=>alloc(cust())[o.id]||0;
@@ -301,13 +318,14 @@ function fillCust(){
   $("custInfo").textContent=[c.phone&&("جوال: "+c.phone),"زبون منذ "+c.date,c.orders.length+" طلب"].filter(Boolean).join(" · ");
   const T=cT(c),P=cP(c),D=r2(T-P);
   $("sT").textContent=f(T);$("sP").textContent=f(P);$("sD").textContent=f(Math.abs(D));$("sDbox").classList.toggle("zero",D<=0);$("sDbox").querySelector("span").textContent=D<0?"رصيد له":"الباقي عليه";
-  $("olist").innerHTML=`<button type="button" id="newOrd">+ طلب جديد</button><h3>الطلبات</h3>`+c.orders.map((o,i)=>{const [st]=state(o);return `<button type="button" data-ord="${esc(o.id)}" aria-pressed="${o.id===c.cur}">طلب ${c.orders.length-i} · ${esc(o.date)}<small>${o.items.length} قطعة · ${f(tot(o))} ₪ · ${st}</small></button>`}).join("");
+  $("olist").innerHTML=`<button type="button" id="newOrd">+ طلب جديد</button><button type="button" id="newDebt">+ تسجيل دين قديم</button><h3>الطلبات والديون</h3>`+c.orders.map(o=>{const [st]=state(o);const d=o.kind==="debt";return `<button type="button" class="${d?"debt":""}" data-ord="${esc(o.id)}" aria-pressed="${o.id===c.cur}">${oName(c,o)} · ${esc(o.date)}<small>${d?(o.note?esc(o.note)+" · ":""):o.items.length+" قطعة · "}${f(tot(o))} ₪ · ${st}</small></button>`}).join("");
   $("backCust").textContent=c.name;
   const o=ord(),[st,cl]=state(o),od=r2(tot(o)-paid(o));
-  $("ordTitle").textContent="طلب "+(c.orders.length-c.orders.indexOf(o))+" — "+o.date;
+  $("ordTitle").textContent=oName(c,o)+" — "+o.date;
+  const isD=o.kind==="debt";$("addPiece").hidden=isD;$("debtInfo").hidden=!isD;if(isD){$("debtInfo").textContent="مبلغ الدين: "+f(tot(o))+" ₪"+(o.note?" · "+o.note:"");$("empty").hidden=true;$("tbl").hidden=true}
   $("oTag").textContent=st;$("oTag").className="tag "+cl;$("oPaid").textContent=f(paid(o));$("oDue").textContent=f(Math.max(0,od));
   $("curPill").textContent=c.name;
-  $("calcTo")&&($("calcTo").textContent=c.name+" · طلب "+(c.orders.length-c.orders.indexOf(o))+" ("+o.date+")");
+  $("calcTo")&&($("calcTo").textContent=c.name+" · "+oName(c,o)+" ("+o.date+")");
   $("backOrd").textContent="→ رجوع للطلب ("+o.items.length+" قطعة)";
   renderCList();
   $("pays").innerHTML=c.pays.map((p,i)=>`<li>دفعة ${f(p.a)} ₪ بتاريخ ${esc(p.d)} <button type="button" data-pay="${i}">إلغاء</button></li>`).reverse().join("");
@@ -361,10 +379,10 @@ function readSet(){types=types.map((t,i)=>({n:($("tn"+i)?.value||"").trim(),p:+(
 ["w","h","n","type"].forEach(i=>$(i).addEventListener("input",calc));
 $("plus").onclick=()=>{$("n").value=(+$("n").value||0)+1;calc()};
 $("minus").onclick=()=>{$("n").value=Math.max(1,(+$("n").value||1)-1);calc()};
-$("add").onclick=()=>{if(quick)return;const c=cur();if(!c.a){$("warn").textContent="اكتب العرض والطول أولًا.";return}order.push({t:c.t.n,w:c.w,h:c.h,n:c.n,a:c.a,pT:c.pT});renderOrder();$("n").value=1;calc();toast("أُضيفت إلى طلب "+cust().name+" ✓")};
+$("add").onclick=()=>{if(quick)return;{const C=cust();if(ord().kind==="debt"){let o=C.orders.find(x=>x.kind!=="debt"&&!x.items.length);if(!o){o=mkO();C.orders.unshift(o)}C.cur=o.id;order=o.items}}const c=cur();if(!c.a){$("warn").textContent="اكتب العرض والطول أولًا.";return}order.push({t:c.t.n,w:c.w,h:c.h,n:c.n,a:c.a,pT:c.pT});renderOrder();$("n").value=1;calc();toast("أُضيفت إلى طلب "+cust().name+" ✓")};
 $("rows").onclick=e=>{const i=e.target.dataset.del;if(i!=null){order.splice(+i,1);renderOrder()}};
 $("clear").onclick=()=>{const b=$("clear");if(b.dataset.sure){const c=cust();c.orders=c.orders.filter(o=>o.id!==c.cur);if(!c.orders.length)c.orders=[mkO()];b.textContent="حذف الطلب";delete b.dataset.sure;pickOrd(c.orders[0].id);go("customer");toast("تم حذف الطلب")}else{b.dataset.sure=1;b.textContent="متأكد؟ اضغط مرة أخرى";setTimeout(()=>{b.textContent="حذف الطلب";delete b.dataset.sure},3000)}};
-$("olist").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="newOrd"){const c=cust();let o=c.orders[0];if(!o||o.items.length){o=mkO();c.orders.unshift(o)}else o.date=today();pickOrd(o.id);go("calc");toast("طلب جديد لـ "+c.name+" — أضف القطع")}else if(b.dataset.ord){pickOrd(b.dataset.ord);go("order")}};
+$("olist").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="newDebt"){$("da").value="";$("dn").value="";$("dt").value=today();$("dErr").textContent="";$("dd").showModal();$("da").focus()}else if(b.id==="newOrd"){const c=cust();let o=c.orders[0];if(!o||o.items.length||o.kind==="debt"){o=mkO();c.orders.unshift(o)}else o.date=today();pickOrd(o.id);go("calc");toast("طلب جديد لـ "+c.name+" — أضف القطع")}else if(b.dataset.ord){pickOrd(b.dataset.ord);go("order")}};
 $("payBtn").onclick=()=>{const a=r2(+$("payAmt").value||0);if(a<=0){$("payAmt").focus();return}cust().pays.push({a,d:today()});$("payAmt").value="";saveCust();fillCust();toast("سُجّلت دفعة "+f(a)+" ₪ ✓")};
 $("payAll").onclick=()=>{const c=cust(),d=r2(cT(c)-cP(c));if(d<=0)return;c.pays.push({a:d,d:today()});saveCust();fillCust();toast("سُدّد الحساب كاملًا ✓")};
 $("pays").onclick=e=>{const i=e.target.dataset.pay;if(i==null)return;const b=e.target;if(b.dataset.sure){cust().pays.splice(+i,1);saveCust();fillCust()}else{b.dataset.sure=1;b.textContent="متأكد؟";setTimeout(()=>{if(b.isConnected){b.textContent="إلغاء";delete b.dataset.sure}},3000)}};
@@ -377,9 +395,11 @@ $("fDebt").onclick=()=>{fDebt=true;$("fDebt").setAttribute("aria-pressed","true"
 $("clist").onclick=e=>{const b=e.target.closest("[data-c]");if(b){pick(b.dataset.c);go("customer")}};
 $("newCust").onclick=()=>{$("cn").value="";$("cp").value="";$("nc").showModal();$("cn").focus()};
 $("ncCancel").onclick=()=>$("nc").close();
-$("ncForm").addEventListener("submit",e=>{const n=$("cn").value.trim()||("زبون "+(customers.length+1));const c=mk(n,$("cp").value.trim());customers.unshift(c);pick(c.id);go("calc");toast("زبون جديد: "+c.name+" — أضف القطع")});
+$("ddCancel").onclick=()=>$("dd").close();
+$("ddForm").addEventListener("submit",e=>{const a=r2(+$("da").value||0);if(a<=0){e.preventDefault();$("dErr").textContent="اكتب مبلغ الدين.";return}const c=cust(),d=mkDebt(a,$("dn").value.trim(),$("dt").value.trim());{const i=c.orders.findIndex(x=>x.kind==="debt");c.orders.splice(i<0?c.orders.length:i,0,d)}saveCust();fillCust();toast("سُجّل دين "+f(a)+" ₪ على "+c.name)});
+$("ncForm").addEventListener("submit",e=>{const n=$("cn").value.trim()||("زبون "+(customers.length+1));const c=mk(n,$("cp").value.trim());const od=r2(+$("cd").value||0);if(od>0){const d=mkDebt(od,"دين سابق");c.orders=[d];c.cur=d.id}customers.unshift(c);pick(c.id);$("cd").value="";if(od>0){go("customer");toast("زبون جديد: "+c.name+" — عليه "+f(od)+" ₪")}else{go("calc");toast("زبون جديد: "+c.name+" — أضف القطع")}});
 $("delCust").onclick=()=>{const b=$("delCust");if(b.dataset.sure){customers=customers.filter(c=>c.id!==curId);if(!customers.length)customers=[mk("زبون 1")];b.textContent="حذف الزبون";delete b.dataset.sure;pick(customers[0].id);go("customers");toast("تم حذف الزبون")}else{b.dataset.sure=1;b.textContent="متأكد؟ اضغط مرة أخرى";setTimeout(()=>{b.textContent="حذف الزبون";delete b.dataset.sure},3000)}};
-$("copy").onclick=async()=>{const o=ord(),c=cust();if(!o.items.length)return;const D=r2(cT(c)-cP(c));const txt="طلب زجاج — "+c.name+" — "+o.date+":\n"+o.items.map(x=>`- ${x.t}: ${f(x.w)}×${f(x.h)} سم × ${x.n} = ${f(x.pT)} ₪`).join("\n")+`\nمجموع الطلب: ${f(tot(o))} ₪\nالمدفوع: ${f(paid(o))} ₪\nالباقي من هذا الطلب: ${f(Math.max(0,r2(tot(o)-paid(o))))} ₪`+(D>r2(tot(o)-paid(o))?`\nمجموع الباقي عليك من كل الطلبات: ${f(D)} ₪`:"");try{await navigator.clipboard.writeText(txt);$("copy").textContent="تم النسخ ✓"}catch(e){$("copy").textContent="تعذّر النسخ"}setTimeout(()=>$("copy").textContent="نسخ للزبون",2000)};
+$("copy").onclick=async()=>{const o=ord(),c=cust();if(!o.items.length&&o.kind!=="debt")return;const D=r2(cT(c)-cP(c));const txt=(o.kind==="debt"?"دين قديم — "+c.name+" — "+o.date+(o.note?" ("+o.note+")":"")+"\n":"طلب زجاج — "+c.name+" — "+o.date+":\n")+o.items.map(x=>`- ${x.t}: ${f(x.w)}×${f(x.h)} سم × ${x.n} = ${f(x.pT)} ₪`).join("\n")+`\nمجموع الطلب: ${f(tot(o))} ₪\nالمدفوع: ${f(paid(o))} ₪\nالباقي من هذا الطلب: ${f(Math.max(0,r2(tot(o)-paid(o))))} ₪`+(D>r2(tot(o)-paid(o))?`\nمجموع الباقي عليك من كل الطلبات: ${f(D)} ₪`:"");try{await navigator.clipboard.writeText(txt);$("copy").textContent="تم النسخ ✓"}catch(e){$("copy").textContent="تعذّر النسخ"}setTimeout(()=>$("copy").textContent="نسخ للزبون",2000)};
 $("addType").onclick=()=>{readSet();types.push({n:"",p:0});renderSet();$("tn"+(types.length-1)).focus()};
 $("tlist").onclick=e=>{const i=e.target.dataset.rm;if(i!=null){readSet();types.splice(+i,1);renderSet()}};
 $("setForm").addEventListener("submit",e=>{e.preventDefault();readSet();types=types.filter(t=>t.n);if(!types.length)types=DEF.slice();save("glass-types",types);fillTypes();calc();renderSet();toast("تم حفظ الأسعار ✓")});
